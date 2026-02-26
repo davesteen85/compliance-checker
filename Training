@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en-GB">
+ <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Training Compliance Checker</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    :root{
+      --bg:#ffffff;
+      --panel:#f5f8fa;
+      --panel2:#eef2f5;
+      --text:#1d455c;
+      --muted:#5a7a8a;
+      --line:rgba(29,69,92,.12);
+      --good:#22c55e;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --info:#62919a;
+      --btn:#1d455c;
+      --btn2:#62919a;
+      --chip:rgba(98,145,154,.08);
+      --shadow: 0 8px 24px rgba(29,69,92,.12);
+      --radius: 16px;
+      --radius2: 12px;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    html, body { height: 100%; }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:var(--font);
+      color:var(--text);
+      background: radial-gradient(1200px 700px at 20% 5%, rgba(98,145,154,.12), transparent 55%),
+                  radial-gradient(900px 500px at 90% 10%, rgba(29,69,92,.08), transparent 50%),
+                  linear-gradient(180deg, #ffffff 0%, var(--bg) 40%, #ffffff 100%);
+      overflow-y: auto;
+    }
+    a{color:inherit}
+    .app-wrapper {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+    }
+    .wrap{max-width:100%;width:100%;margin:0;padding:28px 18px 42px;box-sizing:border-box}
+    header{
+      display:flex; gap:16px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;
+      margin-bottom:18px;
+    }
+    .title{display:flex; flex-direction:column; gap:6px;}
+    h1{margin:0;font-size: clamp(22px, 2.2vw, 30px);letter-spacing:.2px;}
+    .subtitle{color:var(--muted); max-width:68ch; line-height:1.45}
+    .top-actions{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    button{
+      border:0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-weight: 650;
+      cursor:pointer;
+      color:white;
+      background: rgba(255,255,255,.08);
+      box-shadow: 0 6px 20px rgba(0,0,0,.18);
+      transition: transform .08s ease, filter .12s ease, background .12s ease;
+      display:inline-flex; gap:8px; align-items:center;
+    }
+    button:hover{filter:brightness(1.08)}
+    button:active{transform: translateY(1px)}
+    button:disabled{opacity: 0.6; cursor: not-allowed;}
+    .primary{background: linear-gradient(135deg, var(--btn) 0%, var(--btn2) 100%)}
+    .ghost{background: rgba(98,145,154,.12); border:1px solid var(--line); color: var(--btn2)}
+    .grid{display:grid;grid-template-columns: 1.1fr .9fr;gap:16px;align-items:start;}
+    @media (max-width: 980px){ .grid{grid-template-columns:1fr} }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card .hd{
+      padding:14px 16px;
+      background: rgba(255,255,255,.04);
+      border-bottom:1px solid var(--line);
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+    }
+    .card .hd strong{font-size:14px; letter-spacing:.2px}
+    .card .bd{padding:14px 16px}
+    .kpis{display:grid; grid-template-columns: repeat(3, 1fr); gap:10px}
+    @media (max-width: 520px){ .kpis{grid-template-columns:1fr} }
+    .kpi{
+      padding:12px 12px;
+      background: rgba(255,255,255,.04);
+      border:1px solid var(--line);
+      border-radius: var(--radius2);
+    }
+    .kpi .label{color:var(--muted); font-size:12px}
+    .kpi .value{font-size:20px; font-weight:750; margin-top:4px}
+    .kpi .hint{color:var(--muted); font-size:12px; margin-top:2px}
+    .pill{
+      font-size:12px; padding:6px 10px; border-radius:999px;
+      background: var(--chip);
+      border:1px solid var(--line);
+      color: var(--muted);
+      display:inline-flex; align-items:center; gap:8px;
+      white-space:nowrap;
+    }
+    .pill .dot{width:8px;height:8px;border-radius:99px;background:var(--info)}
+    .table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      overflow:hidden;
+      border:1px solid var(--line);
+      border-radius: var(--radius2);
+      background: rgba(0,0,0,.12);
+    }
+    .table th, .table td{
+      padding:10px 10px;
+      border-bottom:1px solid var(--line);
+      vertical-align:middle;
+      text-align:left;
+      font-size:13px;
+    }
+    .table th{
+      color:var(--muted);
+      font-weight:650;
+      background: rgba(255,255,255,.03);
+      position:sticky; top:0;
+      z-index:1;
+    }
+    .table tr:last-child td{border-bottom:0}
+    .row-status{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      font-weight:700;
+      padding:6px 10px;
+      border-radius: 999px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .row-status .dot{width:8px;height:8px;border-radius:99px}
+    .dot.good{background:var(--good)}
+    .dot.warn{background:var(--warn)}
+    .dot.bad{background:var(--bad)}
+    .dot.miss{background:rgba(96,165,250,.85)}
+    .controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center;margin-top:10px;color: var(--muted);font-size: 12px;}
+    input[type="date"], input[type="number"], input[type="text"], input[type="email"], input[type="tel"]{
+      width:100%;
+      background: rgba(255,255,255,.06);
+      border:1px solid var(--line);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline:none;
+    }
+    input[type="number"]{max-width:120px}
+    .help{color:var(--muted); font-size:12px; line-height:1.45}
+    .list{display:flex; flex-direction:column; gap:10px;}
+    .item{
+      display:flex; justify-content:space-between; gap:10px; align-items:flex-start;
+      padding:10px 12px;
+      border-radius: var(--radius2);
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.04);
+    }
+    .item strong{font-size:13px}
+    .item .meta{color:var(--muted); font-size:12px; margin-top:4px}
+    .cta{
+      margin-top:12px;
+      padding:12px;
+      border-radius: var(--radius2);
+      border:1px solid rgba(14,165,233,.28);
+      background: radial-gradient(800px 240px at 30% 0%, rgba(14,165,233,.22), rgba(255,255,255,.03));
+    }
+    .cta .headline{font-weight:800; margin:0 0 6px 0}
+    .cta .text{color:var(--muted); margin:0 0 10px 0; line-height:1.45}
+    .split{display:grid; grid-template-columns: 1fr 140px;gap:10px; align-items:center;}
+    @media (max-width: 520px){ .split{grid-template-columns:1fr} input[type="number"]{max-width:100%} }
+    .modal-backdrop{
+      position:fixed; inset:0;
+      background: rgba(0,0,0,.55);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: 18px;
+      z-index:50;
+    }
+    .modal{
+      width:min(720px, 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .modal .hd{padding:14px 16px; display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,.04); border-bottom:1px solid var(--line)}
+    .modal .bd{padding:14px 16px}
+    .modal .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+    @media (max-width: 680px){ .modal .grid2{grid-template-columns:1fr} }
+    .report{
+      margin-top:10px;
+      background: rgba(0,0,0,.14);
+      border:1px solid var(--line);
+      border-radius: var(--radius2);
+      padding:10px 12px;
+      color: var(--muted);
+      font-size:12px;
+      white-space:pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .fineprint{color:var(--muted); font-size:11px; line-height:1.45; margin-top:8px}
+    .badge{
+      display:inline-flex; gap:8px; align-items:center;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color:var(--muted);
+      font-size:12px;
+    }
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.55);
+      color: white;
+      font-size: 13px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.35);
+      z-index: 99;
+      opacity: 0;
+      transition: opacity .15s ease;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="https://cdn.tailwindcss.com/3.4.17" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="app-wrapper">
+   <div class="wrap">
+    <header>
+     <div class="title">
+      <h1 id="pageTitle">Training Compliance Checker</h1>
+      <div class="subtitle" id="pageSubtitle">
+       Enter the date you completed each course to calculate expiry dates and see what's due soon or expired. Save or email your report at the end.
+      </div>
+      <div class="controls"><span class="pill"><span class="dot"></span><span>UK format guidance: dates are stored as YYYY-MM-DD (standard) and displayed as DD/MM/YYYY.</span></span>
+      </div>
+     </div>
+     <div class="top-actions"><button class="ghost" id="btnLoad">Load saved</button> <button class="ghost" id="btnSave">Save</button> <button class="ghost" id="btnClear">Clear</button> <button class="primary" id="btnEmail">Email / Download report</button>
+     </div>
+    </header>
+    <div class="grid">
+     <section class="card">
+      <div class="hd"><strong>Mandatory training checklist</strong> <span class="badge" id="todayBadge">Today: —</span>
+      </div>
+      <div class="bd">
+       <div class="help">
+        Validity periods are preloaded from your course list. If your employer requires a different interval, change the months.
+       </div>
+       <div style="height:10px"></div>
+       <div style="overflow:auto; max-height: 560px;">
+        <table class="table" id="tbl">
+         <thead>
+          <tr>
+           <th style="min-width:260px">Course</th>
+           <th style="min-width:160px">Completed date</th>
+           <th style="min-width:160px">Validity (months)</th>
+           <th style="min-width:140px">Expiry date</th>
+           <th style="min-width:120px">Days left</th>
+           <th style="min-width:140px">Status</th>
+          </tr>
+         </thead>
+         <tbody id="tbody"></tbody>
+        </table>
+       </div>
+       <div class="controls" style="margin-top:12px"><span class="pill"><span class="dot" style="background:var(--warn)"></span><span>Due soon threshold: <strong id="dueSoonLabel"></strong> days</span></span> <span class="pill"><span class="dot" style="background:var(--bad)"></span><span>Expired: less than 0 days remaining</span></span>
+       </div>
+      </div>
+     </section>
+     <aside class="card">
+      <div class="hd"><strong>Your compliance summary</strong> <span class="pill"><span class="dot" style="background:var(--info)"></span><span id="scoreText">Score: —</span></span>
+      </div>
+      <div class="bd">
+       <div class="kpis">
+        <div class="kpi">
+         <div class="label">
+          Compliant
+         </div>
+         <div class="value" id="kpiGood">
+          —
+         </div>
+         <div class="hint">
+          valid &amp; not due soon
+         </div>
+        </div>
+        <div class="kpi">
+         <div class="label">
+          Due soon
+         </div>
+         <div class="value" id="kpiSoon">
+          —
+         </div>
+         <div class="hint">
+          within threshold
+         </div>
+        </div>
+        <div class="kpi">
+         <div class="label">
+          Expired / Missing
+         </div>
+         <div class="value" id="kpiBad">
+          —
+         </div>
+         <div class="hint">
+          priority actions
+         </div>
+        </div>
+       </div>
+       <div style="height:12px"></div>
+       <div class="list">
+        <div class="item">
+         <div><strong>Your course list</strong>
+          <div class="meta">
+           All mandatory courses and their validity periods.
+          </div>
+         </div>
+        </div>
+        <div id="courseList" class="list" style="max-height: 240px; overflow-y: auto;"></div>
+        <div style="height:10px"></div>
+        <div class="item">
+         <div><strong>Priority list</strong>
+          <div class="meta">
+           Sorted by missing, expired, then earliest expiry.
+          </div>
+         </div>
+        </div>
+        <div id="priorityList" class="list"></div>
+        <div class="cta">
+         <p class="headline" id="ctaHeading">Fix gaps fast with Unlimited Training</p>
+         <p class="text" id="ctaText">Renew what's due, keep your certificates current, and stay job-ready.</p><button class="primary" id="btnCTA">View Unlimited Training</button>
+         <div class="fineprint">
+          Disclaimer: Renewal periods can vary by employer and role. This tool provides recommended reminders, not legal advice.
+         </div>
+        </div>
+       </div>
+      </div>
+     </aside>
+    </div>
+   </div>
+  </div>
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="hd"><strong id="modalTitle">Get your compliance report</strong> <button class="ghost" id="btnClose" aria-label="Close">✕</button>
+    </div>
+    <div class="bd">
+     <div class="help">
+      Enter your details to generate a summary you can email to yourself (and optionally request support). You can replace this mailto step with a CRM webhook later.
+     </div>
+     <div style="height:10px"></div>
+     <div class="grid2">
+      <div><label class="help" for="name">Full name</label> <input id="name" type="text" placeholder="e.g., Dave Smith" autocomplete="name">
+      </div>
+      <div><label class="help" for="email">Email</label> <input id="email" type="email" placeholder="e.g., you@example.com" autocomplete="email">
+      </div>
+      <div><label class="help" for="phone">Phone (optional)</label> <input id="phone" type="tel" placeholder="e.g., 07xxx xxxxxx" autocomplete="tel">
+      </div>
+      <div><label class="help" for="role">Role (optional)</label> <input id="role" type="text" placeholder="e.g., Support Worker / HCA">
+      </div>
+     </div>
+     <div style="height:10px"></div><label class="help" style="display:flex; gap:10px; align-items:flex-start;"> <input id="consent" type="checkbox"> <span>I agree to be contacted about training and I accept the privacy policy.</span> </label>
+     <div class="report" id="reportBox">
+      Report preview will appear here.
+     </div>
+     <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;"><button class="ghost" id="btnCopy">Copy report text</button> <button class="primary" id="btnSend">Email me this report</button>
+     </div>
+     <div class="fineprint">
+      Tip: To capture leads properly, replace the <em>mailto</em> action with your form/CRM (Wix Forms, Mailchimp, HubSpot, Zapier webhook, etc.).
+     </div>
+    </div>
+   </div>
+  </div>
+  <div id="toast"></div>
+  <script>
+    /*****************************
+     * CONFIG
+     *****************************/
+    const DUE_SOON_DAYS = 30;
+    const STORAGE_KEY = "cura_compliance_checker_v2";
+
+    const COURSES = [
+      { id:"basic_life_support", name:"Basic Life Support", months:36 },
+      { id:"emergency_first_aid_at_work", name:"Emergency First Aid at Work", months:12 },
+      { id:"equality_diversity", name:"Equality & Diversity", months:36 },
+      { id:"fire_safety", name:"Fire Safety", months:24 },
+      { id:"food_hygiene_level_1", name:"Food Hygiene Level 1", months:36 },
+      { id:"health_safety", name:"Health & Safety", months:36 },
+      { id:"infection_control", name:"Infection Control", months:12 },
+      { id:"information_governance", name:"Information Governance", months:12 },
+      { id:"mental_capacity_act", name:"Mental Capacity Act", months:12 },
+      { id:"moving_and_handling_practical", name:"Moving and Handling Practical", months:12 },
+      { id:"moving_and_handling_theory", name:"Moving and Handling Theory", months:12 },
+      { id:"safeguarding_adults_level_2", name:"Safeguarding Adults Level 2", months:36 }
+    ];
+
+    const UNLIMITED_TRAINING_URL = "https://curaacademy.co.uk/products/full-course-subscription";
+
+    /*****************************
+     * Element SDK
+     *****************************/
+    const defaultConfig = {
+      page_title: "Training Compliance Checker",
+      page_subtitle: "Enter the date you completed each course to calculate expiry dates and see what's due soon or expired. Save or email your report at the end.",
+      cta_heading: "Fix gaps fast with Unlimited Training",
+      cta_text: "Renew what's due, keep your certificates current, and stay job-ready."
+    };
+
+    let config = { ...defaultConfig };
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (newConfig) => {
+          config = newConfig;
+          document.getElementById("pageTitle").textContent = config.page_title || defaultConfig.page_title;
+          document.getElementById("pageSubtitle").textContent = config.page_subtitle || defaultConfig.page_subtitle;
+          document.getElementById("ctaHeading").textContent = config.cta_heading || defaultConfig.cta_heading;
+          document.getElementById("ctaText").textContent = config.cta_text || defaultConfig.cta_text;
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ["page_title", cfg.page_title || defaultConfig.page_title],
+          ["page_subtitle", cfg.page_subtitle || defaultConfig.page_subtitle],
+          ["cta_heading", cfg.cta_heading || defaultConfig.cta_heading],
+          ["cta_text", cfg.cta_text || defaultConfig.cta_text]
+        ])
+      });
+    }
+
+    /*****************************
+     * Utilities
+     *****************************/
+    const $ = (sel) => document.querySelector(sel);
+    function pad2(n){ return String(n).padStart(2,"0"); }
+    function formatUKDate(isoDateStr){
+      if(!isoDateStr) return "—";
+      const [y,m,d] = isoDateStr.split("-").map(Number);
+      if(!y || !m || !d) return "—";
+      return `${pad2(d)}/${pad2(m)}/${y}`;
+    }
+    function addMonths(isoDateStr, months){
+      const [y,m,d] = isoDateStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m-1, d));
+      const targetMonth = dt.getUTCMonth() + months;
+      const targetYear = dt.getUTCFullYear() + Math.floor(targetMonth / 12);
+      const monthIndex = ((targetMonth % 12) + 12) % 12;
+      const lastDay = new Date(Date.UTC(targetYear, monthIndex + 1, 0)).getUTCDate();
+      const day = Math.min(d, lastDay);
+      const out = new Date(Date.UTC(targetYear, monthIndex, day));
+      const yy = out.getUTCFullYear();
+      const mm = pad2(out.getUTCMonth()+1);
+      const dd = pad2(out.getUTCDate());
+      return `${yy}-${mm}-${dd}`;
+    }
+    function daysBetween(todayUTC, isoDateStr){
+      const [y,m,d] = isoDateStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m-1, d));
+      const diffMs = dt - todayUTC;
+      return Math.floor(diffMs / (1000*60*60*24));
+    }
+    function statusFrom(daysLeft, hasDate){
+      if(!hasDate) return "Missing";
+      if(daysLeft < 0) return "Expired";
+      if(daysLeft <= DUE_SOON_DAYS) return "Due soon";
+      return "Compliant";
+    }
+    function statusMeta(status){
+      switch(status){
+        case "Compliant": return { dot:"good" };
+        case "Due soon": return { dot:"warn" };
+        case "Expired": return { dot:"bad" };
+        case "Missing": return { dot:"miss" };
+        default: return { dot:"" };
+      }
+    }
+    function escapeText(s){
+      return String(s ?? "").replace(/[&<>"']/g, (c)=>({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      }[c]));
+    }
+
+    /*****************************
+     * Data SDK State
+     *****************************/
+    const today = new Date();
+    const todayUTC = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+    $("#todayBadge").textContent = `Today: ${pad2(today.getDate())}/${pad2(today.getMonth()+1)}/${today.getFullYear()}`;
+    $("#dueSoonLabel").textContent = DUE_SOON_DAYS;
+
+    let allRecords = [];
+    let localState = {};
+
+    function initLocalState(){
+      localState = {};
+      for(const c of COURSES){
+        localState[c.id] = { completed:"", months: c.months };
+      }
+    }
+    initLocalState();
+
+    const dataHandler = {
+      onDataChanged(data) {
+        allRecords = data || [];
+        syncDataToLocalState();
+        render();
+      }
+    };
+
+    function syncDataToLocalState(){
+      for(const record of allRecords){
+        if(record.course_id && localState[record.course_id]){
+          localState[record.course_id].completed = record.completed_date || "";
+          localState[record.course_id].months = record.validity_months || COURSES.find(c => c.id === record.course_id)?.months || 12;
+        }
+      }
+    }
+
+    /*****************************
+     * Render table
+     *****************************/
+    function render(){
+      const tbody = $("#tbody");
+      const existingRows = new Map([...tbody.children].map(tr => [tr.dataset.courseId, tr]));
+
+      const computed = computeAll();
+
+      for(const row of computed.rows){
+        let tr = existingRows.get(row.id);
+        if(!tr){
+          tr = document.createElement("tr");
+          tr.dataset.courseId = row.id;
+          tbody.appendChild(tr);
+        }
+        
+        const dateInput = tr.querySelector('input[data-type="date"]') || (() => {
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.placeholder = "DD/MM/YYYY";
+          inp.dataset.type = "date";
+          inp.dataset.id = row.id;
+          return inp;
+        })();
+        
+        dateInput.value = row.completed ? formatUKDate(row.completed) : "";
+        
+        const monthsInput = tr.querySelector('input[data-type="months"]') || (() => {
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.min = "1";
+          inp.max = "60";
+          inp.step = "1";
+          inp.dataset.type = "months";
+          inp.dataset.id = row.id;
+          return inp;
+        })();
+        
+        monthsInput.value = row.months;
+
+        tr.innerHTML = `
+          <td><strong>${escapeText(row.name)}</strong></td>
+          <td></td>
+          <td><div class="split"><div class="help">months</div></div></td>
+          <td>${escapeText(formatUKDate(row.expiry))}</td>
+          <td>${row.daysLeft === null ? "—" : escapeText(String(row.daysLeft))}</td>
+          <td>
+            <span class="row-status">
+              <span class="dot ${escapeText(row.statusDot)}"></span>
+              ${escapeText(row.status)}
+            </span>
+          </td>
+        `;
+        
+        tr.querySelector('td:nth-child(2)').appendChild(dateInput);
+        tr.querySelector('.split').appendChild(monthsInput);
+        
+        existingRows.delete(row.id);
+      }
+
+      for(const tr of existingRows.values()){
+        tr.remove();
+      }
+
+      $("#kpiGood").textContent = computed.counts.good;
+      $("#kpiSoon").textContent = computed.counts.soon;
+      $("#kpiBad").textContent = computed.counts.bad;
+
+      const total = computed.counts.total;
+      const score = total === 0 ? 0 : Math.round((computed.counts.good / total) * 100);
+      $("#scoreText").textContent = `Score: ${score}%`;
+
+      const pl = $("#priorityList");
+      const existingItems = new Map([...pl.children].map(div => [div.dataset.courseId, div]));
+
+      for(const p of computed.priority){
+        let div = existingItems.get(p.id);
+        if(!div){
+          div = document.createElement("div");
+          div.dataset.courseId = p.id;
+          pl.appendChild(div);
+        }
+        
+        div.className = "item";
+        const meta = p.completed ? `Completed: ${formatUKDate(p.completed)} • Expires: ${formatUKDate(p.expiry)}` : `No completion date added`;
+        div.innerHTML = `
+          <div>
+            <strong>${escapeText(p.name)}</strong>
+            <div class="meta">${escapeText(meta)}</div>
+          </div>
+          <div class="row-status">
+            <span class="dot ${escapeText(p.statusDot)}"></span>
+            ${escapeText(p.status)}
+          </div>
+        `;
+        
+        existingItems.delete(p.id);
+      }
+
+      for(const div of existingItems.values()){
+        div.remove();
+      }
+
+      // Render course list
+      const cl = $("#courseList");
+      cl.innerHTML = ""; // Clear and rebuild
+      
+      for(const course of COURSES){
+        const div = document.createElement("div");
+        div.className = "item";
+        div.dataset.courseId = course.id;
+        div.innerHTML = `
+          <div>
+            <strong>${escapeText(course.name)}</strong>
+            <div class="meta">Validity: ${course.months} months</div>
+          </div>
+        `;
+        cl.appendChild(div);
+      }
+
+      updateReportPreview();
+    }
+
+    function computeAll(){
+      const rows = [];
+      let good=0, soon=0, bad=0;
+
+      for(const c of COURSES){
+        const s = localState[c.id] || { completed:"", months:c.months };
+        const completed = (s.completed || "").trim();
+        const months = Number(s.months || c.months || 12);
+
+        let expiry = "";
+        let daysLeft = null;
+
+        if(completed){
+          expiry = addMonths(completed, months);
+          daysLeft = daysBetween(todayUTC, expiry);
+        }
+
+        const status = statusFrom(daysLeft ?? 0, Boolean(completed));
+        const meta = statusMeta(status);
+
+        if(status === "Compliant") good++;
+        else if(status === "Due soon") soon++;
+        else bad++;
+
+        rows.push({
+          id: c.id,
+          name: c.name,
+          completed,
+          months,
+          expiry: completed ? expiry : "",
+          daysLeft: completed ? daysLeft : null,
+          status,
+          statusDot: meta.dot
+        });
+      }
+
+      const weight = (st) => (st==="Missing" ? 0 : st==="Expired" ? 1 : st==="Due soon" ? 2 : 3);
+      const priority = [...rows].sort((a,b)=>{
+        const wa = weight(a.status), wb = weight(b.status);
+        if(wa !== wb) return wa - wb;
+        if(!a.expiry && !b.expiry) return a.name.localeCompare(b.name);
+        if(!a.expiry) return -1;
+        if(!b.expiry) return 1;
+        return a.expiry.localeCompare(b.expiry);
+      }).slice(0, 8);
+
+      return {
+        rows,
+        counts: { good, soon, bad, total: COURSES.length },
+        priority
+      };
+    }
+
+    /*****************************
+     * Events
+     *****************************/
+    document.addEventListener("input", async (e)=>{
+      const t = e.target;
+      if(!(t instanceof HTMLInputElement)) return;
+
+      const id = t.dataset.id;
+      const type = t.dataset.type;
+      if(!id || !type) return;
+
+      if(!localState[id]) localState[id] = { completed:"", months:12 };
+
+      if(type === "date"){
+        let dateValue = t.value.trim();
+        // Validate DD/MM/YYYY format and convert to YYYY-MM-DD for storage
+        if(dateValue && !/^\d{2}\/\d{2}\/\d{4}$/.test(dateValue)){
+          toast("Please use DD/MM/YYYY format");
+          return;
+        }
+        // Convert DD/MM/YYYY to YYYY-MM-DD for storage
+        if(dateValue){
+          const [day, month, year] = dateValue.split("/");
+          dateValue = `${year}-${month}-${day}`;
+        }
+        localState[id].completed = dateValue;
+      } else if(type === "months"){
+        const val = Math.max(1, Math.min(60, Number(t.value || 12)));
+        localState[id].months = val;
+        t.value = val; // Sync back to input
+      }
+
+      const course = COURSES.find(c => c.id === id);
+      if(!course) return;
+
+      const completed = localState[id].completed;
+      const months = localState[id].months;
+
+      const existingRecord = allRecords.find(r => r.course_id === id);
+      if(existingRecord){
+        const updatedRecord = { ...existingRecord, completed_date: completed, validity_months: months };
+        const result = await window.dataSdk.update(updatedRecord);
+        if(result.isError){
+          toast("Failed to update record");
+        }
+      } else {
+        if(completed || months !== course.months){
+          const result = await window.dataSdk.create({
+            course_id: id,
+            course_name: course.name,
+            completed_date: completed,
+            validity_months: months
+          });
+          if(result.isError){
+            toast("Failed to create record");
+          }
+        }
+      }
+    });
+
+    $("#btnSave").addEventListener("click", ()=>{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(localState));
+      toast("Saved to browser storage.");
+    });
+
+    $("#btnLoad").addEventListener("click", ()=>{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw){ toast("No saved data found in browser."); return; }
+      try{
+        const parsed = JSON.parse(raw);
+        for(const c of COURSES){
+          const incoming = parsed[c.id];
+          if(incoming){
+            localState[c.id] = {
+              completed: (incoming.completed || "").slice(0,10),
+              months: Number(incoming.months || c.months || 12)
+            };
+          }
+        }
+        render();
+        toast("Loaded from browser storage.");
+      }catch{ toast("Could not load saved data."); }
+    });
+
+    $("#btnClear").addEventListener("click", ()=>{
+      initLocalState();
+      localStorage.removeItem(STORAGE_KEY);
+      
+      const clearRecords = async () => {
+        for(const record of allRecords){
+          const result = await window.dataSdk.delete(record);
+          if(result.isError){
+            toast("Error clearing some records");
+            return;
+          }
+        }
+      };
+      
+      clearRecords().then(() => {
+        render();
+        toast("Cleared all data.");
+      });
+    });
+
+    $("#btnCTA").addEventListener("click", ()=>{
+      window.open(UNLIMITED_TRAINING_URL, "_blank", "noopener");
+    });
+
+    /*****************************
+     * Modal
+     *****************************/
+    const modal = $("#modalBackdrop");
+    function openModal(){
+      modal.style.display = "flex";
+      modal.setAttribute("aria-hidden", "false");
+      updateReportPreview();
+    }
+    function closeModal(){
+      modal.style.display = "none";
+      modal.setAttribute("aria-hidden", "true");
+    }
+    $("#btnEmail").addEventListener("click", openModal);
+    $("#btnClose").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e)=>{ if(e.target === modal) closeModal(); });
+
+    function buildReportText(){
+      const computed = computeAll();
+      const total = computed.counts.total;
+      const score = total === 0 ? 0 : Math.round((computed.counts.good / total) * 100);
+
+      const lines = [];
+      lines.push("CURA ACADEMY — TRAINING COMPLIANCE REPORT");
+      lines.push(`Generated: ${pad2(today.getDate())}/${pad2(today.getMonth()+1)}/${today.getFullYear()}`);
+      lines.push(`Due soon threshold: ${DUE_SOON_DAYS} days`);
+      lines.push("");
+      lines.push(`Compliance score: ${score}%`);
+      lines.push(`Compliant: ${computed.counts.good} | Due soon: ${computed.counts.soon} | Expired/Missing: ${computed.counts.bad}`);
+      lines.push("");
+      lines.push("DETAILS:");
+      for(const r of computed.rows){
+        const completed = r.completed ? formatUKDate(r.completed) : "—";
+        const expiry = r.expiry ? formatUKDate(r.expiry) : "—";
+        const daysLeft = (r.daysLeft === null) ? "—" : String(r.daysLeft);
+        lines.push(`- ${r.name}: ${r.status} | Completed: ${completed} | Expires: ${expiry} | Days left: ${daysLeft} | Validity: ${r.months} months`);
+      }
+      lines.push("");
+      lines.push("NEXT ACTIONS:");
+      const actions = computed.rows.filter(r => r.status !== "Compliant");
+      if(actions.length === 0){
+        lines.push("- You're currently compliant on all listed courses.");
+      } else {
+        for(const a of actions.sort((x,y)=> (x.expiry||"9999").localeCompare(y.expiry||"9999"))){
+          lines.push(`- ${a.name}: ${a.status}${a.expiry ? ` (expires ${formatUKDate(a.expiry)})` : ""}`);
+        }
+      }
+      lines.push("");
+      lines.push("Unlimited Training: " + UNLIMITED_TRAINING_URL);
+      return lines.join("\n");
+    }
+
+    function updateReportPreview(){
+      if(modal.style.display !== "flex") return;
+      $("#reportBox").textContent = buildReportText();
+    }
+
+    $("#btnCopy").addEventListener("click", async ()=>{
+      const txt = $("#reportBox").textContent || "";
+      try{ await navigator.clipboard.writeText(txt); toast("Copied report text."); }
+      catch{ toast("Copy failed — please select and copy manually."); }
+    });
+
+    $("#btnSend").addEventListener("click", ()=>{
+      const name = $("#name").value.trim();
+      const email = $("#email").value.trim();
+      const phone = $("#phone").value.trim();
+      const role = $("#role").value.trim();
+      const consent = $("#consent").checked;
+
+      if(!email){ toast("Please enter your email."); return; }
+      if(!consent){ toast("Please tick consent to proceed."); return; }
+
+      const report = buildReportText();
+      const subject = encodeURIComponent("My Training Compliance Report");
+      const body = encodeURIComponent(
+        `Name: ${name || "—"}\nEmail: ${email}\nPhone: ${phone || "—"}\nRole: ${role || "—"}\n\n${report}`
+      );
+
+      const mailto = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+      window.location.href = mailto;
+
+      const lead = { name, email, phone, role, consent, ts: new Date().toISOString() };
+      try{ localStorage.setItem(STORAGE_KEY + "_lead", JSON.stringify(lead)); }catch{}
+    });
+
+    /*****************************
+     * Toast
+     *****************************/
+    let toastTimer = null;
+    function toast(msg){
+      const el = $("#toast");
+      el.textContent = msg;
+      el.style.opacity = "1";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(()=>{ el.style.opacity = "0"; }, 1400);
+    }
+
+    /*****************************
+     * Initialize
+     *****************************/
+    async function init(){
+      const result = await window.dataSdk.init(dataHandler);
+      if(!result.isOk){
+        console.error("Failed to initialize Data SDK");
+        render();
+        return;
+      }
+      render();
+    }
+
+    init();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d3fed2185d32561',t:'MTc3MjExMzk4Mi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
